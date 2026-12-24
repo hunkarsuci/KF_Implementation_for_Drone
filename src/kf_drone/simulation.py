@@ -16,7 +16,7 @@ from kf_drone.sensors import (
     generate_gps_measurement,
     generate_imu_measurement,
 )
-from kf_drone.utils import quat_normalize, rotmat_to_quat
+from kf_drone.utils import quat_log, quat_normalize, rotmat_to_quat
 
 # ---------------------------------------------------------------------------
 # Trajectory generation
@@ -193,20 +193,14 @@ def _quat_mult(
 
 
 def _quat_to_omega(dq: NDArray[np.float64], dt: float) -> NDArray[np.float64]:
-    """Extract angular velocity from quaternion difference.
+    """Return shortest relative rotation divided by the sampling interval.
 
-    dq = exp(w * dt)  ⇒  w = log(dq) / dt.
+    Assumes the physical rotation between the two difference samples is
+    strictly smaller than pi radians. Quaternion signs do not affect the rate.
     """
-    # Normalise to handle numerical drift
-    dq = quat_normalize(dq)
-    w, x, y, z = dq
-    xyz = np.array([x, y, z])
-    v_norm = np.linalg.norm(xyz)
-    if v_norm < 1e-12:
-        return np.zeros(3)
-    w_clamped = float(np.clip(w, -1.0, 1.0))
-    angle = 2.0 * np.arctan2(v_norm, w_clamped)
-    return angle * xyz / (v_norm * dt)
+    if not np.isfinite(dt) or dt <= 0.0:
+        raise ValueError("dt must be finite and positive")
+    return quat_log(quat_normalize(dq)) / dt
 
 
 # ---------------------------------------------------------------------------

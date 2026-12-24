@@ -208,7 +208,8 @@ def run_filter(sim: dict, config: dict) -> dict:
     baro_idx = 0
 
     for i in range(N):
-        kf.predict(sim["w_meas"][i], sim["a_meas"][i], dt=dt)
+        if i > 0:
+            kf.predict(sim["w_meas"][i - 1], sim["a_meas"][i - 1], dt=dt)
 
         while gps_idx < len(sim["gps_t"]) and sim["gps_t"][gps_idx] <= t[i] + 1e-9:
             kf.update_gps(

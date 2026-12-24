@@ -297,3 +297,19 @@ class TestCovariancePSD:
             assert np.all(eigvals >= -1e-12), (
                 f"Negative eigenvalue at step {i}: min={eigvals.min():.2e}"
             )
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf])
+def test_invalid_measurements_leave_state_unchanged(bad):
+    kf = ESKF()
+    before = kf.get_state_vector().copy()
+    covariance = kf.covariance.copy()
+    for call in (
+        lambda: kf.predict(np.array([bad, 0.0, 0.0]), np.zeros(3), 0.01),
+        lambda: kf.update_gps(np.array([bad, 0.0, 0.0]), np.zeros(3)),
+        lambda: kf.update_baro(bad),
+    ):
+        with pytest.raises(ValueError):
+            call()
+        np.testing.assert_array_equal(kf.get_state_vector(), before)
+        np.testing.assert_array_equal(kf.covariance, covariance)
