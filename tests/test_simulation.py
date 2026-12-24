@@ -180,3 +180,23 @@ class TestRunSimulation:
         r2 = run_simulation(duration=1.0, dt=0.01, seed=99)
         diff = np.max(np.abs(r1["w_meas"] - r2["w_meas"]))
         assert diff > 1e-6
+
+
+def test_relative_quaternion_sign_invariance():
+    from kf_drone.simulation import _quat_to_omega
+    from kf_drone.utils import quat_exp
+
+    for omega in (np.zeros(3), np.array([0.0, 0.0, 1.0]), np.array([0.0, 0.0, -1.0])):
+        dq = quat_exp(omega * 0.01)
+        np.testing.assert_allclose(_quat_to_omega(dq, 0.01), omega, atol=1e-10)
+        np.testing.assert_allclose(_quat_to_omega(-dq, 0.01), omega, atol=1e-10)
+
+
+def test_quaternion_rate_invalid_dt():
+    import pytest
+
+    from kf_drone.simulation import _quat_to_omega
+
+    for dt in (0.0, -1.0, np.nan, np.inf):
+        with pytest.raises(ValueError):
+            _quat_to_omega(np.array([1.0, 0.0, 0.0, 0.0]), dt)

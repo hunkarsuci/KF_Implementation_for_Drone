@@ -399,3 +399,28 @@ class TestDefaultConfig:
         assert DEFAULT_CONFIG["simulation"]["duration"] == 30.0
         assert DEFAULT_CONFIG["simulation"]["dt"] == 0.01
         assert len(DEFAULT_CONFIG["filter"]["init_P_diag"]) == 15
+
+
+def test_constant_velocity_measurement_timing():
+    from copy import deepcopy
+
+    from evaluate_filter import run_filter
+
+    cfg = deepcopy(DEFAULT_CONFIG)
+    cfg["filter"]["init_pos_noise_std"] = 0.0
+    cfg["filter"]["init_vel_noise_std"] = 0.0
+    t = np.arange(10) * 0.1
+    pos = np.column_stack((2 * t, 0 * t, 0 * t))
+    sim = {
+        "t": t,
+        "p": pos,
+        "v": np.tile([2.0, 0.0, 0.0], (len(t), 1)),
+        "q": np.tile([1.0, 0.0, 0.0, 0.0], (len(t), 1)),
+        "w_meas": np.zeros((len(t), 3)),
+        "a_meas": np.tile([0.0, 0.0, -9.81], (len(t), 1)),
+        "gps_t": np.array([]),
+        "baro_t": np.array([]),
+    }
+    hist = run_filter(sim, cfg)
+    np.testing.assert_allclose(hist["p_est"], pos, atol=1e-10)
+    np.testing.assert_allclose(hist["v_est"], sim["v"], atol=1e-10)

@@ -131,8 +131,11 @@ class ESKF:
             a_m: Measured specific force (body frame, m/s²), 3-vector.
             dt: Time step (s).
         """
-        if dt <= 0.0:
+        if not np.isfinite(dt) or dt <= 0.0:
             raise ValueError(f"dt must be positive, got {dt}")
+
+        if not (np.all(np.isfinite(w_m)) and np.all(np.isfinite(a_m))):
+            raise ValueError("IMU measurements must be finite")
 
         # --- 1. Nominal state propagation ---
         R = quat_to_rotmat(self.x.q)
@@ -224,6 +227,11 @@ class ESKF:
             sigma_pos: Position measurement noise std (m, per axis).
             sigma_vel: Velocity measurement noise std (m/s, per axis).
         """
+        if not (np.all(np.isfinite(p_meas)) and np.all(np.isfinite(v_meas))):
+            raise ValueError("GPS measurements must be finite")
+        if not all(np.isfinite(s) and s > 0 for s in (sigma_pos, sigma_vel)):
+            raise ValueError("GPS standard deviations must be finite and positive")
+
         # Innovation: measurement - prediction
         innovation = np.empty(6, dtype=np.float64)
         innovation[0:3] = p_meas - self.x.p
@@ -254,6 +262,8 @@ class ESKF:
             alt_meas: Measured altitude (m, positive up).
             sigma_alt: Altitude measurement noise std (m).
         """
+        if not np.isfinite(alt_meas) or not np.isfinite(sigma_alt) or sigma_alt <= 0:
+            raise ValueError("barometer measurement and positive standard deviation must be finite")
         alt_pred = -self.x.p[2]
         innovation = np.array([alt_meas - alt_pred], dtype=np.float64)
 

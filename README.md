@@ -51,23 +51,27 @@ python examples/evaluate_filter.py --duration 30 --seed 42
 
 Results are printed to stdout. Use `--output` to save a JSON file.
 
-Example output (Python 3.14.4, numpy 2.4.4, scipy 1.17.1, seed=42,
-30 s figure-8 trajectory, metrics computed over the final 20 % of the run,
-all values 3D RMSE):
+Run the deterministic seed comparison with:
 
-```
-Position RMSE:      0.15 m
-Velocity RMSE:      0.10 m/s
-Attitude RMSE:      7.8 deg
-Gyro bias RMSE:     0.0020 rad/s
-Accel bias RMSE:    0.027 m/s²
+```bash
+python examples/evaluate_seeds.py --output results.json
 ```
 
-This is a **single-seed deterministic baseline**  it is not a statistical
-performance guarantee. The attitude geodesic RMSE is 7.81°. Euler-angle
-diagnostics (roll ~6.4°, pitch ~0.5°, yaw ~7.5°) are provided by
-`tools/diagnose_attitude.py`. Euler RMSE values are NOT an additive
-decomposition of the geodesic metric.
+Measured locally with Python 3.12.16, NumPy 2.3.5 and SciPy 1.17.0, using
+the default 30 s figure-8, dt=0.01 s and final 20% evaluation window.
+The historical baseline is commit `86982908`. The updated synthetic
+angular-rate calculation uses the shortest relative quaternion rotation.
+No filter or noise parameter changes were made for this historical comparison. A subsequent evaluation timestamp fix changes current CLI results separately.
+
+| 3D RMSE (mean over seeds 0–9) | Historical | Quaternion fix | Current (also timestamp fix) |
+| --- | ---: | ---: | ---: |
+| Position (m) | 0.11991 | 0.11927 | 0.11895 |
+| Velocity (m/s) | 0.10389 | 0.08817 | 0.09090 |
+| Attitude (deg) | 7.78256 | 1.41910 | 1.29962 |
+| Gyro bias (rad/s) | 0.00340 | 0.00313 | 0.00314 |
+| Accelerometer bias (m/s²) | 0.02517 | 0.01457 | 0.02606 |
+
+Seed 42: attitude RMSE 7.81° → 1.93°, peak synthetic angular rate 313.12 → 2.23 rad/s. With the quaternion fix alone, gyro bias RMSE increased from 0.00202 to 0.00383 rad/s for this seed. After the separate timestamp correction, seed 42 attitude RMSE is 1.53°, gyro bias RMSE is 0.00378 rad/s and accelerometer bias RMSE is 0.03388 m/s². Some individual position or bias metrics also worsened. These finite scenarios do not establish statistical or flight performance guarantees.
 
 All results are produced with **synthetic measurements only**. No flight
 data is used and no flight-test claims are made.
@@ -183,12 +187,12 @@ pytest --cov=src/kf_drone --cov-report=term-missing
 ## Known limitations
 
 - All validation uses synthetic measurements. No flight data.
-- Results are a single-seed baseline (seed 42), not a Monte Carlo study.
+- The ten-seed comparison uses a single synthetic trajectory and noise model.
 - No magnetometer. Heading is unobservable, and yaw error may drift.
 - No innovation gating or measurement outlier rejection.
-- No NaN or infinite-value guards on incoming measurements.
+- Non-finite IMU, GPS and barometer measurements raise ValueError; callers must handle failures.
 - Barometer provides only altitude (z), not horizontal position.
-- GPS is assumed available at a fixed rate; no dropout handling.
+- The evaluation uses regular sensor schedules; extended GPS outage behavior remains to be validated.
 - Process noise parameters are not tuned against real hardware.
 - NEES and NIS are not currently reported.
 - The current trajectory uses a figure-8 with sinusoidal altitude.
@@ -199,12 +203,7 @@ pytest --cov=src/kf_drone --cov-report=term-missing
 
 ## Remaining risks and uncertainties
 
-- The 7.8° quaternion-geodesic attitude RMSE is consistent across the
-  evaluated deterministic seeds. Separate ZYX Euler-angle diagnostics show
-  larger roll and yaw errors, but these values are not an additive
-  decomposition of the geodesic metric. The result has not yet been compared
-  against an independent estimator implementation, recorded sensor data, or
-  an analytical performance bound.
+- Orientation accuracy depends on the trajectory and sensor model. Independent reference datasets and analytical performance bounds remain future work.
 - The finite-difference comparison identified a maximum absolute discrepancy
   of approximately 4.7×10⁻⁴ in the propagation Jacobian under the tested
   configuration. The discrepancy is associated with terms omitted by the
